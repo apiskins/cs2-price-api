@@ -7,12 +7,16 @@ export type { OfferProvider, OrderProvider } from "./providers.js";
 export interface Offer {
     provider: OfferProvider;
     price: number;
+    /** When this price last changed (ms since 1970), or null if unknown. */
+    changed_ms?: number | null;
 }
 
 /** One marketplace's highest buy order for an item, in USD. */
 export interface Order {
     provider: OrderProvider;
     price: number;
+    /** When this price last changed (ms since 1970), or null if unknown. */
+    changed_ms?: number | null;
 }
 
 /** An item's cheapest offer on every marketplace that lists it. */
@@ -79,10 +83,10 @@ export class ApiSkinsError extends Error {
 export const BATCH_SIZE = 100;
 
 const DEFAULT_BASE_URL = "https://api.apiskins.com";
-const USER_AGENT = "cs2-price-api/1.0.0";
+const USER_AGENT = "cs2-price-api/1.1.0";
 
 /**
- * The API Skins client: CS2 skin prices from 22 marketplaces.
+ * The API Skins client: CS2 skin prices across marketplaces.
  *
  * ```ts
  * const api = new ApiSkins({ apiKey: process.env.APISKINS_API_KEY! });
@@ -97,8 +101,9 @@ export class ApiSkins {
         /** One item's cheapest offer on every marketplace. Null when no marketplace lists it. */
         get(marketHashName: string, options?: OffersOptions): Promise<ItemOffers | null>;
         /**
-         * Many items' offers. With `marketHashNames`, those items (100 per request, split for you);
-         * without, every listed item in one answer.
+         * Many items' offers. With `marketHashNames`, those items (100 per request, split for you;
+         * items no marketplace lists are left out), on every plan. Without, every listed item in
+         * one answer, on paid plans.
          */
         list(options?: OffersOptions & { marketHashNames?: readonly string[] }): Promise<ItemOffers[]>;
     };
@@ -108,7 +113,8 @@ export class ApiSkins {
         get(marketHashName: string, options?: OrdersOptions): Promise<ItemOrders | null>;
         /**
          * Many items' buy orders. With `marketHashNames`, those items (100 per request, split for
-         * you); without, every item with a buy order in one answer.
+         * you; items without a buy order are left out), on every plan. Without, every item with a
+         * buy order in one answer, on paid plans.
          */
         list(options?: OrdersOptions & { marketHashNames?: readonly string[] }): Promise<ItemOrders[]>;
     };
@@ -150,11 +156,11 @@ export class ApiSkins {
     async #one<T>(route: string, name: string, providers?: readonly string[]): Promise<T | null> {
         if (!name) throw new Error("marketHashName is required");
 
-        const query = new URLSearchParams();
-        if (providers?.length) query.set("providers", providers.join(","));
+        const query = new URLSearchParams({ market_hash_name: name });
+        if (providers?.length) query.set("provider", providers.join(","));
 
         try {
-            return await this.#request<T>(`/v1/${route}/${encodeURIComponent(name)}`, query);
+            return await this.#request<T>(`/v1/${route}/single`, query);
         } catch (error) {
             if (error instanceof ApiSkinsError && error.status === 404) return null;
             throw error;
@@ -163,10 +169,10 @@ export class ApiSkins {
 
     async #many<T>(route: string, names?: readonly string[], providers?: readonly string[]): Promise<T[]> {
         const base = new URLSearchParams();
-        if (providers?.length) base.set("providers", providers.join(","));
+        if (providers?.length) base.set("provider", providers.join(","));
 
         if (names === undefined) {
-            return this.#request<T[]>(`/v1/${route}`, base);
+            return this.#request<T[]>(`/v1/${route}/all`, base);
         }
 
         const unique = [...new Set(names)];
@@ -174,9 +180,9 @@ export class ApiSkins {
 
         for (let index = 0; index < unique.length; index += BATCH_SIZE) {
             const query = new URLSearchParams(base);
-            for (const name of unique.slice(index, index + BATCH_SIZE)) query.append("market_hash_name", name);
+            for (const name of unique.slice(index, index + BATCH_SIZE)) query.append("market_hash_names", name);
 
-            results.push(...(await this.#request<T[]>(`/v1/${route}`, query)));
+            results.push(...(await this.#request<T[]>(`/v1/${route}/batch`, query)));
         }
 
         return results;

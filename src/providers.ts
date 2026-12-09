@@ -20,8 +20,13 @@ export const OFFER_PROVIDERS = [
     "loot_farm",
     "cs_trade",
     "tradeit",
+    "mannco_store",
+    "dupe_fi",
+    "skin_lab",
+    "skin_pay",
     "steam",
     "sih",
+    "cube_skins",
 ] as const;
 
 /** Every marketplace the order routes answer for. */

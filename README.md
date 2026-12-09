@@ -2,8 +2,8 @@
 
 The official JavaScript and TypeScript client for the [API Skins](https://apiskins.com) CS2 price API:
 
-- **Offers**: every CS2 item's cheapest listing on 22 marketplaces (Buff163, CSFloat, Skinport, Steam, DMarket, YouPin, Market.CSGO and more)
-- **Buy orders**: every item's highest buy order on DMarket, Market.CSGO and Steam
+- **Offers**: every CS2 item's cheapest listing on each marketplace
+- **Buy orders**: every item's highest buy order on each marketplace that has them
 
 Typed, no dependencies, Node.js 18+, Bun and Deno.
 
@@ -42,7 +42,7 @@ await api.offers.get("AWP | Asiimov (Field-Tested)", { providers: ["cs_float", "
 // many items: 100 per request, longer lists are split for you
 await api.offers.list({ marketHashNames: ["AWP | Asiimov (Field-Tested)", "★ Karambit | Doppler (Factory New)"] });
 
-// every listed item in one answer
+// every listed item in one answer (paid plans)
 await api.offers.list();
 ```
 
@@ -53,24 +53,24 @@ await api.orders.get("AK-47 | Redline (Field-Tested)");
 // { market_hash_name: "...", orders: [{ provider: "dmarket", price: 24.51 }, { provider: "steam", price: 26.1 }] }
 
 await api.orders.list({ marketHashNames: [...], providers: ["dmarket", "market_csgo"] });
-await api.orders.list(); // every item with a buy order
+await api.orders.list(); // every item with a buy order (paid plans)
 ```
 
 `highestOrder(item)` picks the best one.
 
 ## Marketplaces
 
-`OFFER_PROVIDERS` and `ORDER_PROVIDERS` list the ids: `cs_float`, `buff_163`, `youpin`, `dmarket`, `skinport`, `cs_money`, `market_csgo`, `buff_market`, `waxpeer`, `lis_skins`, `skin_baron`, `halo_skins`, `white_market`, `shadow_pay`, `skins`, `skin_swap`, `cs_deals`, `loot_farm`, `cs_trade`, `tradeit`, `steam`, `sih`.
+`OFFER_PROVIDERS` and `ORDER_PROVIDERS` list the ids: `cs_float`, `buff_163`, `youpin`, `dmarket`, `skinport`, `cs_money`, `market_csgo`, `buff_market`, `waxpeer`, `lis_skins`, `skin_baron`, `halo_skins`, `white_market`, `shadow_pay`, `skins`, `skin_swap`, `cs_deals`, `loot_farm`, `cs_trade`, `tradeit`, `mannco_store`, `dupe_fi`, `skin_lab`, `skin_pay`, `steam`, `sih`, `cube_skins`.
 
 ## Plans
 
-The **free plan answers Steam's prices and buy orders**, 100 requests per 30 days. Every other marketplace, and higher limits, need a paid plan ([pricing](https://apiskins.com/pricing)). Asking for a marketplace your plan lacks throws a 403.
+Every plan, the free one too, answers every marketplace for one item or a list of items (`get`, and `list` with `marketHashNames`). Every item at once (`list()` with no names) needs a paid plan, as do higher limits ([pricing](https://apiskins.com/pricing)); on the free plan it throws a 403.
 
 Each answer carries what is left of your 30-day limit:
 
 ```ts
 await api.offers.get("AK-47 | Redline (Field-Tested)");
-console.log(api.lastUsage); // { limit: 100, remaining: 99 } on the free plan
+console.log(api.lastUsage); // { limit: 100, remaining: 99 }
 ```
 
 ## Errors and limits

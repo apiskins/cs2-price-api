@@ -28,8 +28,9 @@ test("offers.get sends the key, encodes the name and passes providers", async ()
 
     assert.equal(item.offers[0].price, 33.1);
     assert.equal(calls[0].headers["X-API-KEY"], "k");
-    assert.equal(calls[0].url.pathname, "/v1/offers/AK-47%20%7C%20Redline%20(Field-Tested)");
-    assert.equal(calls[0].url.searchParams.get("providers"), "cs_float,buff_163");
+    assert.equal(calls[0].url.pathname, "/v1/offers/single");
+    assert.equal(calls[0].url.searchParams.get("market_hash_name"), redline);
+    assert.equal(calls[0].url.searchParams.get("provider"), "cs_float,buff_163");
     assert.deepEqual(api.lastUsage, { limit: 1000, remaining: 999 });
 });
 
@@ -40,12 +41,13 @@ test("get answers null on 404", async () => {
 
 test("list splits more than 100 names and drops repeats", async () => {
     const names = Array.from({ length: 250 }, (_, i) => `Item ${i}`);
-    const answer = url => ({ body: url.searchParams.getAll("market_hash_name").map(name => ({ market_hash_name: name, orders: [] })) });
+    const answer = url => ({ body: url.searchParams.getAll("market_hash_names").map(name => ({ market_hash_name: name, orders: [] })) });
     const { fetch, calls } = stand_in([answer, answer, answer]);
     const items = await new ApiSkins({ apiKey: "k", fetch }).orders.list({ marketHashNames: [...names, "Item 0"] });
 
     assert.equal(calls.length, 3);
-    assert.deepEqual(calls.map(call => call.url.searchParams.getAll("market_hash_name").length), [100, 100, 50]);
+    assert.ok(calls.every(call => call.url.pathname === "/v1/orders/batch"));
+    assert.deepEqual(calls.map(call => call.url.searchParams.getAll("market_hash_names").length), [100, 100, 50]);
     assert.equal(items.length, 250);
 });
 
@@ -53,6 +55,7 @@ test("list without names asks for every item once", async () => {
     const { fetch, calls } = stand_in([{ body: [] }]);
     await new ApiSkins({ apiKey: "k", fetch }).offers.list();
     assert.equal(calls.length, 1);
+    assert.equal(calls[0].url.pathname, "/v1/offers/all");
     assert.equal(calls[0].url.search, "");
 });
 
